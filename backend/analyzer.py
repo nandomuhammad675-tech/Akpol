@@ -250,17 +250,42 @@ def analyze_url(raw: str) -> dict:
             "high" if w >= 24 else "medium",
         )
 
-    # 13. Kata kunci judi pada URL (pencocokan batas kata / token)
+    # 13. Kata kunci judi pada URL — dipisah antara istilah judi tegas vs kontekstual
+    # Istilah tegas: jarang/tidak pernah muncul di situs normal, boleh dicocokkan substring
+    strong_gambling_substr = (
+        "casino", "kasino", "cassino", "togel", "sbobet", "maxwin", "gacor",
+        "sportsbook", "baccarat", "roulette", "bandarqq", "dominoqq", "slot88",
+        "slotgacor", "judionline", "judol", "pragmaticplay", "pgsoft", "toto4d",
+        "totomacau", "bandartogel", "agenslot", "situsjudi", "situsslot",
+        "rtpslot", "rtplive", "maxbet", "pkvgames", "free-slots", "online-slot",
+    )
+    # Istilah kontekstual: WAJIB cocok token utuh (bukan substring seperti "bandar" ⊂ "bandara"!)
+    context_gambling_tokens = (
+        "slot", "slots", "judi", "poker", "betting", "jackpot", "bet",
+        "toto", "4d", "bandar", "domino", "rtp", "lottery", "lotto",
+        "apuesta", "aposta",
+    )
+    # Konteks geografis/teknologi yang bukan judi
+    non_gambling_bandar = {"lampung", "udara", "aceh", "jaya", "seribegawan", "seri", "khalifah", "malaysia", "utama", "baru"}
+    non_gambling_slot = {"memory", "memori", "sim", "sd", "microsd", "usb", "kartu", "time", "waktu", "jadwal", "parking", "parkir", "ram", "ssd", "pcie", "nvme"}
+
     host_and_path_toks = set(tokens(host + " " + u.path))
-    url_gambling = []
-    for term in GAMBLING_URL_TERMS:
-        if len(term) <= 3:
-            if term in host_and_path_toks:
-                url_gambling.append(term)
-        elif term in haystack:
-            url_gambling.append(term)
-    if url_gambling == ["bet"] and is_official_brand:
-        url_gambling = []
+    url_gambling_strong = [t for t in strong_gambling_substr if t in haystack]
+    url_gambling_context: list[str] = []
+    for term in context_gambling_tokens:
+        if term not in host_and_path_toks:
+            continue
+        if term == "bandar" and (host_and_path_toks & non_gambling_bandar):
+            continue
+        if term in ("slot", "slots") and (host_and_path_toks & non_gambling_slot):
+            continue
+        if term == "bet" and is_official_brand:
+            continue
+        if term == "domino" and ("pizza" in host_and_path_toks or reg.startswith("dominos.")):
+            continue
+        url_gambling_context.append(term)
+
+    url_gambling = list(dict.fromkeys(url_gambling_strong + url_gambling_context))
 
     return {
         "url": full,
@@ -278,6 +303,7 @@ def analyze_url(raw: str) -> dict:
         "indicators": ind,
         "phish_keywords": phish_kw,
         "url_gambling": url_gambling,
+        "url_gambling_strong": url_gambling_strong,
         "impersonated_brand": impersonated[0] if impersonated else None,
         "rule_score": min(100, sum(i["weight"] for i in ind)),
     }

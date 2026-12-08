@@ -85,7 +85,8 @@ SG.models.Url = (function () {
     if (u.port && ["80", "443"].indexOf(u.port) === -1) add(12, "Menggunakan port tidak lazim (" + u.port + ").", "medium");
 
     var hay = (h + u.pathname).toLowerCase();
-    var kw = KEYS.filter(function (k) { return hay.indexOf(k) !== -1; });
+    var hayTokens = hay.split(/[^a-z0-9]+/).filter(Boolean);
+    var kw = KEYS.filter(function (k) { return hayTokens.indexOf(k) !== -1; });
     if (kw.length) add(Math.min(38, kw.length * 13), "Memuat kata kunci sensitif phishing: " + kw.join(", ") + ".", "high");
 
     var isFree = FREE_HOSTS.some(function (f) { return h === f || h.slice(-(f.length + 1)) === "." + f; });
@@ -100,7 +101,11 @@ SG.models.Url = (function () {
       }
     }
 
-    var gamb = GAMBLING.filter(function (g) { return hay.indexOf(g) !== -1; });
+    var strongGamb = ["casino", "kasino", "togel", "sbobet", "maxwin", "gacor", "sportsbook", "baccarat", "roulette", "slot88", "slotgacor", "judionline", "judol"];
+    var gamb = strongGamb.filter(function (g) { return hay.indexOf(g) !== -1; });
+    if (!gamb.length) {
+      gamb = GAMBLING.filter(function (g) { return hayTokens.indexOf(g) !== -1; });
+    }
     return {
       url: full,
       final_url: full,

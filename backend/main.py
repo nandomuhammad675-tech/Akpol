@@ -410,12 +410,26 @@ def _build_check_result(
     url_ai_legit = (url_probs or {}).get("legitimate", 0.0)
     bert_usable = bert_pred is not None and bert_pred.get("usable")
 
-    content_says_gambling = page["gambling_score"] >= 0.42
-    url_says_gambling = bool(final_analysis["url_gambling"] or a["url_gambling"])
+    content_says_gambling = page["gambling_score"] >= 0.45 and (
+        len(page["gambling_phrases"]) >= 2 or page["gambling_score"] >= 0.65
+    )
+    url_says_gambling_strong = bool(final_analysis.get("url_gambling_strong") or a.get("url_gambling_strong"))
+    url_weak_terms = list(dict.fromkeys(final_analysis["url_gambling"] + a["url_gambling"]))
+    # Istilah judi kontekstual pada URL (mis. "slot", "bandar", "judi" pada artikel berita/gadget)
+    # wajib diverifikasi dengan konten halaman atau AI UrlNet agar tidak false positive!
+    if url_says_gambling_strong:
+        url_says_gambling = True
+    elif url_weak_terms:
+        if page["accessible"] and not page["is_challenge_page"]:
+            url_says_gambling = page["gambling_score"] >= 0.28
+        else:
+            url_says_gambling = len(url_weak_terms) >= 2 or url_ai_gambling >= 0.65
+    else:
+        url_says_gambling = False
     ai_says_gambling = (
-        url_ai_gambling >= 0.85
+        url_ai_gambling >= 0.88
         and not is_trusted_origin
-        and (not page["accessible"] or page["gambling_score"] >= 0.15 or url_says_gambling)
+        and (not page["accessible"] or page["gambling_score"] >= 0.20 or url_says_gambling)
     )
     bert_says_gambling = bert_usable and bert_pred["category"] == "online_gambling" and bert_pred["confidence"] >= 0.70
 
@@ -538,23 +552,31 @@ def _build_check_result(
         llm_conf = llm_result["confidence"]
 
         hard_confirmed = is_malware or has_exfil or feed_has_phishing or feed_has_gambling or (
-            content_says_gambling and page["gambling_score"] >= 0.7
+            content_says_gambling and page["gambling_score"] >= 0.70
         )
         if not hard_confirmed:
-            w_llm = 0.45 if llm_conf >= 0.75 else 0.30
-            if is_trusted_origin and llm_cat == "legitimate":
-                score = min(score, llm_score)
-            else:
-                score = max(0, min(100, round((1 - w_llm) * score + w_llm * llm_score)))
-
-            if llm_cat == "online_gambling" and llm_conf >= 0.75:
-                level = "gb"
-                score = max(score, 82)
-            elif llm_cat == "malware" and llm_conf >= 0.75:
-                level = "hi"
-                score = max(score, 85)
-            else:
+            # Jika LLM sangat yakin halaman adalah situs sah (mis. artikel berita / toko gadget di bandara)
+            # dan bukan blacklist / bukan konten judi kuat, cegah false positive
+            if level == "gb" and llm_cat == "legitimate" and llm_conf >= 0.80 and not url_says_gambling_strong and page["gambling_score"] < 0.45:
+                score = min(22, llm_score)
                 level = level_for(score)
+                threat_type = llm_result.get("threat_type") or "Situs Sah (Legitimate)"
+                indicators = [i for i in indicators if i.get("category") != "gambling"]
+            else:
+                w_llm = 0.45 if llm_conf >= 0.75 else 0.30
+                if is_trusted_origin and llm_cat == "legitimate":
+                    score = min(score, llm_score)
+                else:
+                    score = max(0, min(100, round((1 - w_llm) * score + w_llm * llm_score)))
+
+                if llm_cat == "online_gambling" and llm_conf >= 0.75:
+                    level = "gb"
+                    score = max(score, 82)
+                elif llm_cat == "malware" and llm_conf >= 0.75:
+                    level = "hi"
+                    score = max(score, 85)
+                else:
+                    level = level_for(score)
 
         if llm_result.get("threat_type") and not hard_confirmed:
             threat_type = llm_result["threat_type"]

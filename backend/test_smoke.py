@@ -77,6 +77,37 @@ def run() -> None:
                 "<body><h1>BCA Mobile Luncurkan Fitur Baru</h1><p>Jakarta - Bank BCA meluncurkan pembaruan aplikasi.</p></body></html>",
             ),
         ),
+        # Kasus nyata dari dosen: artikel JETE tentang store di Bandara (jgn salah tangkap "bandar" ⊂ "bandara"!)
+        (
+            "https://jete.id/blog/daftar-alamat-store-jete-bandara/",
+            "lo",
+            _make_page(
+                "https://jete.id/blog/daftar-alamat-store-jete-bandara/",
+                "<html><head><title>Daftar Alamat JETE Bandara - JETE October Deals</title></head>"
+                "<body><h1>JETE Bandara Soekarno Hatta, Bandara Juanda, dan Bandara Sultan Hasanuddin</h1>"
+                "<p>Kami membuka store baru di tiga bandara besar Indonesia dengan promo menarik dan poin belanja.</p></body></html>",
+            ),
+        ),
+        # Kasus geografis "Bandar Lampung" & teknologi "slot memori" & berita blokir judi online
+        ("https://www.bandarlampungkota.go.id/berita", "lo", None),
+        (
+            "https://reviewgadget.id/hp-dengan-slot-memori-eksternal",
+            "lo",
+            _make_page(
+                "https://reviewgadget.id/hp-dengan-slot-memori-eksternal",
+                "<html><head><title>Rekomendasi HP dengan Slot Memori Eksternal</title></head>"
+                "<body><p>Daftar smartphone terbaru yang masih dilengkapi slot microSD dan dual SIM.</p></body></html>",
+            ),
+        ),
+        (
+            "https://www.kompas.com/tren/read/2026/05/komdigi-blokir-situs-judi-online",
+            "lo",
+            _make_page(
+                "https://www.kompas.com/tren/read/2026/05/komdigi-blokir-situs-judi-online",
+                "<html><head><title>Komdigi Blokir Ribuan Situs Judi Online</title></head>"
+                "<body><p>Pemerintah terus memberantas perjudian daring demi melindungi masyarakat.</p></body></html>",
+            ),
+        ),
     ]
 
     passed = 0
