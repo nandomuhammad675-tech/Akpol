@@ -26,7 +26,12 @@ from urllib.parse import urljoin, urlparse
 import requests
 import torch
 from bs4 import BeautifulSoup
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+try:
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+except ImportError:
+    AutoModelForSequenceClassification = None
+    AutoTokenizer = None
 
 from lexicon import (
     CHALLENGE_PATTERNS,
@@ -157,6 +162,9 @@ def _read_macro_f1(eval_path: str) -> Optional[float]:
 
 
 for _cand in CANDIDATE_DIRS:
+    if AutoTokenizer is None or AutoModelForSequenceClassification is None:
+        _load_error = "Paket transformers tidak terpasang (mode ringan aktif)."
+        break
     if not os.path.isdir(_cand):
         continue
     has_weights = any(

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: scamguard-akpol
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      # Opsional: tambahkan GEMINI_API_KEY di Dashboard Render untuk mengaktifkan LLM

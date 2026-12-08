@@ -10,3 +10,6 @@ backend/cache/
 *.bin
 *.pt
 *.pth
+
+# Izinkan model AI URL ringan (16.8 MB) agar ikut ter-deploy otomatis
+!backend/models/url_model/url_model.pt

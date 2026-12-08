@@ -1,0 +1,12 @@
+.git
+__pycache__
+*.pyc
+venv
+.venv
+backend/.env
+backend/cache
+backend/models/bert_category_38_experiment
+training/data/source/collected
+training/data/source/processed
+training/data/source/final
+*.bat
