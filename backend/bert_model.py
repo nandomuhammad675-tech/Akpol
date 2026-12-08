@@ -127,6 +127,15 @@ _CONTENT_BRAND_PATTERNS: dict[str, re.Pattern] = {
     "roblox": re.compile(r"\b(?:roblox\s*login|free\s*robux|private\s*server.*roblox)\b", re.I),
 }
 
+# Domain widget/analitik resmi yang wajar memakai iframe tersembunyi (GTM, chat, captcha)
+_BENIGN_IFRAME_DOMAINS = {
+    "googletagmanager.com", "google.com", "doubleclick.net", "googlesyndication.com",
+    "googleadservices.com", "facebook.com", "instagram.com", "youtube.com", "youtu.be",
+    "tiktok.com", "twitter.com", "x.com", "cloudflare.com", "recaptcha.net", "hcaptcha.com",
+    "tawk.to", "crisp.chat", "zendesk.com", "intercom.io", "hubspot.com", "hotjar.com",
+    "clarity.ms", "midtrans.com", "xendit.co", "stripe.com", "whatsapp.com", "wa.me",
+    "doran.id", "qontak.com", "mekari.com", "freshchat.com", "livechatinc.com",
+}
 _URGENCY_OR_AUTH_RE = re.compile(
     r"login|log\s*in|sign\s*in|masuk|daftar|verifikasi|verify|tarif|blokir|suspend|"
     r"klaim|claim|hadiah|kaget|otp|pin|password|sandi|konfirmasi|confirm|update|"
@@ -242,9 +251,11 @@ def analyze_html_forensics(html: str, current_url: str) -> dict:
                 meta_refresh_target = target
                 break
 
-    # 3. Hidden iframe eksternal
+    # 3. Hidden iframe eksternal (abaikan <noscript> GTM & widget analitik/chat resmi)
     hidden_iframe = False
     for ifr in soup.find_all("iframe"):
+        if ifr.find_parent("noscript") is not None:
+            continue
         src = (ifr.get("src") or "").strip()
         style = (ifr.get("style") or "").lower().replace(" ", "")
         w = str(ifr.get("width") or "").strip()
@@ -258,7 +269,7 @@ def analyze_html_forensics(html: str, current_url: str) -> dict:
         )
         if is_hidden and src.startswith(("http://", "https://")):
             src_reg = registered_domain((urlparse(src).hostname or "").lower())
-            if src_reg and src_reg != final_reg:
+            if src_reg and src_reg != final_reg and src_reg not in _BENIGN_IFRAME_DOMAINS:
                 hidden_iframe = True
                 break
 

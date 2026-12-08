@@ -6,45 +6,60 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$TokenFile = Join-Path $env:USERPROFILE ".scamguard_hf_token"
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "   SCAMGUARD v2.5 -> DEPLOY KE HUGGING FACE SPACES" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
-$InUser = Read-Host "Username Hugging Face [Enter = $SpaceUser]"
-if ($InUser.Trim()) { $SpaceUser = $InUser.Trim() }
-$InName = Read-Host "Nama Space [Enter = $SpaceName]"
-if ($InName.Trim()) { $SpaceName = $InName.Trim() }
-Write-Host ""
 Write-Host "Target Space : https://huggingface.co/spaces/$SpaceUser/$SpaceName"
 Write-Host ""
-Write-Host "Pastikan sedang login akun $SpaceUser saat membuat token Write di:" -ForegroundColor Yellow
-Write-Host "  https://huggingface.co/settings/tokens" -ForegroundColor Yellow
-$Token = Read-Host "Tempel Hugging Face Write Token (hf_...)"
-$Token = $Token.Trim()
 
-if (-not $Token -or -not $Token.StartsWith("hf_")) {
-    Write-Host "[ERROR] Token tidak valid (harus diawali hf_...)." -ForegroundColor Red
-    exit 1
+$Token = ""
+if (Test-Path $TokenFile) {
+    $Saved = (Get-Content $TokenFile -Raw).Trim()
+    if ($Saved.StartsWith("hf_")) {
+        try {
+            $CheckSaved = Invoke-RestMethod -Uri "https://huggingface.co/api/whoami-v2" -Headers @{ Authorization = "Bearer $Saved" } -TimeoutSec 8
+            if ($CheckSaved.name -eq $SpaceUser) {
+                $Token = $Saved
+                Write-Host "[OK] Menggunakan token tersimpan milik akun: $($CheckSaved.name)" -ForegroundColor Green
+            }
+        } catch {
+            Remove-Item $TokenFile -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
-# Verifikasi token langsung ke API Hugging Face sebelum git clone/push
-try {
-    $Who = Invoke-RestMethod -Uri "https://huggingface.co/api/whoami-v2" -Headers @{ Authorization = "Bearer $Token" } -TimeoutSec 10
-    Write-Host "[OK] Token terverifikasi milik akun: $($Who.name)" -ForegroundColor Green
-    if ($Who.name -ne $SpaceUser) {
-        Write-Host "[ERROR] Token ini milik akun '$($Who.name)', sedangkan Space milik '$SpaceUser'!" -ForegroundColor Red
-        Write-Host "        Login dulu ke akun '$SpaceUser' di Hugging Face lalu buat token Write baru." -ForegroundColor Yellow
+if (-not $Token) {
+    Write-Host "Buat token WRITE (sekali ini saja, akan disimpan otomatis di PC kamu):" -ForegroundColor Yellow
+    Write-Host "  https://huggingface.co/settings/tokens" -ForegroundColor Yellow
+    $Token = (Read-Host "Tempel Hugging Face Write Token (hf_...)").Trim()
+
+    if (-not $Token -or -not $Token.StartsWith("hf_")) {
+        Write-Host "[ERROR] Token tidak valid (harus diawali hf_...)." -ForegroundColor Red
         exit 1
     }
-    if ($Who.auth -and $Who.auth.accessToken -and $Who.auth.accessToken.role -eq "read") {
-        Write-Host "[ERROR] Token ini bertipe READ, bukan WRITE! Buat token baru dengan tab WRITE." -ForegroundColor Red
+
+    try {
+        $Who = Invoke-RestMethod -Uri "https://huggingface.co/api/whoami-v2" -Headers @{ Authorization = "Bearer $Token" } -TimeoutSec 10
+        Write-Host "[OK] Token terverifikasi milik akun: $($Who.name)" -ForegroundColor Green
+        if ($Who.name -ne $SpaceUser) {
+            Write-Host "[ERROR] Token ini milik akun '$($Who.name)', sedangkan Space milik '$SpaceUser'!" -ForegroundColor Red
+            Write-Host "        Login dulu ke akun '$SpaceUser' di Hugging Face lalu buat token Write baru." -ForegroundColor Yellow
+            exit 1
+        }
+        if ($Who.auth -and $Who.auth.accessToken -and $Who.auth.accessToken.role -eq "read") {
+            Write-Host "[ERROR] Token ini bertipe READ, bukan WRITE! Buat token baru dengan tab WRITE." -ForegroundColor Red
+            exit 1
+        }
+        Set-Content -Path $TokenFile -Value $Token -NoNewline
+        Write-Host "[OK] Token disimpan lokal di $TokenFile (aman, di luar folder Git)." -ForegroundColor Cyan
+    } catch {
+        Write-Host "[ERROR] Token DITOLAK oleh Hugging Face (sudah dihapus / salah salin)." -ForegroundColor Red
+        Write-Host "        Buat token Write baru di https://huggingface.co/settings/tokens lalu jalankan ulang." -ForegroundColor Yellow
         exit 1
     }
-} catch {
-    Write-Host "[ERROR] Token DITOLAK oleh Hugging Face (sudah dihapus / salah salin)." -ForegroundColor Red
-    Write-Host "        Buat token Write baru di https://huggingface.co/settings/tokens lalu jalankan ulang." -ForegroundColor Yellow
-    exit 1
 }
 
 $TmpDir = Join-Path $env:TEMP ("hf_scamguard_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
