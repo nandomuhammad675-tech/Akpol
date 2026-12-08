@@ -16,8 +16,25 @@ document.addEventListener("click", function (e) {
   var toggle = e.target.closest("[data-nav-toggle]");
   if (toggle) {
     var drawer = document.getElementById("mobile-nav");
-    if (drawer) drawer.classList.toggle("open");
+    if (drawer) {
+      var isOpen = drawer.classList.toggle("open");
+      toggle.classList.toggle("is-open", isOpen);
+      toggle.setAttribute("aria-expanded", String(isOpen));
+    }
     return;
+  }
+
+  // Tutup menu mobile otomatis saat tautan menu diklik atau tap di luar navbar
+  var mobileNav = document.getElementById("mobile-nav");
+  if (mobileNav && mobileNav.classList.contains("open")) {
+    if (e.target.closest("#mobile-nav a") || !e.target.closest("nav")) {
+      mobileNav.classList.remove("open");
+      var tBtn = document.querySelector("[data-nav-toggle]");
+      if (tBtn) {
+        tBtn.classList.remove("is-open");
+        tBtn.setAttribute("aria-expanded", "false");
+      }
+    }
   }
 
   var clearBtn = e.target.closest("[data-clear-history]");

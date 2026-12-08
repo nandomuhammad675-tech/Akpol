@@ -111,11 +111,11 @@ SG.views.home = function (features, coverage, examples) {
         return (
           '<div><span class="ico">' +
           i(f.icon) +
-          "</span><b>" +
+          '</span><div class="feat-copy"><b>' +
           esc(f.title) +
           '</b><span class="d">' +
           esc(f.desc) +
-          "</span></div>"
+          "</span></div></div>"
         );
       })
       .join("") +

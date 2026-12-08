@@ -37,13 +37,17 @@ SG.views.layout = function (route, content) {
     '<a class="btn nav-btn" href="#/periksa">' +
     SG.views.icon("search") +
     "<span>Cek Link</span></a>" +
-    '<button type="button" class="nav-toggle" data-nav-toggle aria-label="Buka menu navigasi">' +
-    SG.views.icon("menu") +
+    '<button type="button" class="nav-toggle" data-nav-toggle aria-label="Buka menu navigasi" aria-expanded="false">' +
+    '<span class="ico-open">' + SG.views.icon("menu") + "</span>" +
+    '<span class="ico-close">' + SG.views.icon("close") + "</span>" +
     "</button>" +
     "</div>" +
     "</div>" +
     '<div class="mobile-nav" id="mobile-nav">' +
     links +
+    '<a class="btn mobile-cta" href="#/periksa">' +
+    SG.views.icon("search") +
+    "<span>Periksa URL Sekarang</span></a>" +
     "</div>" +
     "</nav>" +
     "<main>" +
