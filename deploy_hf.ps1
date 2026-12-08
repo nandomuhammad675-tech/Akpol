@@ -26,7 +26,14 @@ if (Test-Path $TokenFile) {
                 Write-Host "[OK] Menggunakan token tersimpan milik akun: $($CheckSaved.name)" -ForegroundColor Green
             }
         } catch {
-            Remove-Item $TokenFile -Force -ErrorAction SilentlyContinue
+            $StatusCode = 0
+            try { $StatusCode = [int]$_.Exception.Response.StatusCode } catch {}
+            if ($StatusCode -eq 401 -or $StatusCode -eq 403) {
+                Remove-Item $TokenFile -Force -ErrorAction SilentlyContinue
+            } else {
+                $Token = $Saved
+                Write-Host "[OK] Menggunakan token tersimpan (lewati cek cepat)." -ForegroundColor Yellow
+            }
         }
     }
 }
@@ -70,7 +77,7 @@ $AuthHeader = "Authorization: Basic $BasicAuth"
 
 try {
     Write-Host "`n[1/5] Mengkloning Space Hugging Face..." -ForegroundColor Green
-    git -c "http.extraHeader=$AuthHeader" clone $PlainRepoUrl $TmpDir
+    git -c "http.https://huggingface.co/.extraHeader=$AuthHeader" -c "credential.helper=" clone $PlainRepoUrl $TmpDir
     if ($LASTEXITCODE -ne 0) { throw "Gagal clone Space." }
 
     Push-Location $TmpDir
@@ -132,7 +139,7 @@ try {
         $Status = git status --porcelain
         if ($Status) {
             git commit -m "deploy: SCAMGUARD v2.5 update"
-            git -c "http.extraHeader=$AuthHeader" push origin main
+            git -c "http.https://huggingface.co/.extraHeader=$AuthHeader" -c "credential.helper=" push origin main
             if ($LASTEXITCODE -ne 0) { throw "Gagal push ke Hugging Face." }
         } else {
             Write-Host "[INFO] Semua file di Hugging Face sudah versi terbaru." -ForegroundColor Yellow

@@ -197,7 +197,6 @@ def _build_user_prompt(payload: dict) -> str:
 
 def _call_gemini(prompt: str, model: str, timeout: int) -> str:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     body = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -208,16 +207,28 @@ def _call_gemini(prompt: str, model: str, timeout: int) -> str:
         },
     }
     models_to_try = list(dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.0-flash"]))
+    # Dukung baik key Vertex AI Express (AQ.*) maupun key Google AI Studio (AIza*)
+    endpoints = (
+        [
+            ("https://aiplatform.googleapis.com/v1/publishers/google/models/{m}:generateContent?key={k}", {"Content-Type": "application/json"}),
+            ("https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", {"x-goog-api-key": api_key, "Content-Type": "application/json"}),
+        ]
+        if api_key.startswith("AQ.")
+        else [
+            ("https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", {"x-goog-api-key": api_key, "Content-Type": "application/json"}),
+        ]
+    )
     last_err = None
-    for m in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
-        resp = requests.post(url, headers=headers, json=body, timeout=timeout)
-        if resp.status_code == 404:
-            last_err = f"Model {m} tidak ditemukan (404)"
-            continue
-        resp.raise_for_status()
-        data = resp.json()
-        return data["candidates"][0]["content"]["parts"][0]["text"]
+    for tmpl, headers in endpoints:
+        for m in models_to_try:
+            url = tmpl.format(m=m, k=api_key)
+            resp = requests.post(url, headers=headers, json=body, timeout=timeout)
+            if resp.status_code in (400, 401, 403, 404):
+                last_err = f"HTTP {resp.status_code} ({m})"
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            return data["candidates"][0]["content"]["parts"][0]["text"]
     raise RuntimeError(last_err or "Gagal menghubungi Gemini API")
 
 

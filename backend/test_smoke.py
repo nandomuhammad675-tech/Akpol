@@ -108,6 +108,25 @@ def run() -> None:
                 "<body><p>Pemerintah terus memberantas perjudian daring demi melindungi masyarakat.</p></body></html>",
             ),
         ),
+        # Aplikasi sah di Vercel (seperti SCAMGUARD sendiri / portofolio mahasiswa) -> tidak boleh false positive!
+        (
+            "https://scamguard-akpol.vercel.app/",
+            "lo",
+            _make_page(
+                "https://scamguard-akpol.vercel.app/",
+                "<html><head><title>SCAMGUARD - Deteksi Link Berbahaya</title></head>"
+                "<body><h1>Cek Link Apa Pun, Hindari Ancaman</h1><p>Platform keamanan web oleh Tim Akpoll Politeknik Negeri Jember.</p></body></html>",
+            ),
+        ),
+        (
+            "https://mahasiswa-portofolio.vercel.app/",
+            "lo",
+            _make_page(
+                "https://mahasiswa-portofolio.vercel.app/",
+                "<html><head><title>Portofolio Mahasiswa TI</title></head>"
+                "<body><h1>Halo, saya mahasiswa Teknik Informatika</h1><p>Daftar proyek web dan mobile.</p></body></html>",
+            ),
+        ),
     ]
 
     passed = 0

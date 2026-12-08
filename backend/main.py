@@ -486,7 +486,24 @@ def _build_check_result(
             score = min(12, rule_score)
         elif url_probs is not None:
             ai_score = round(ai_risk_prob * 100)
-            if (
+            clean_live_page = (
+                page["accessible"]
+                and not page["is_challenge_page"]
+                and rule_score <= 12
+                and not final_analysis["phish_keywords"]
+                and not final_analysis["impersonated_brand"]
+                and not page["has_login_form"]
+                and not high_risk_fields
+                and not brand_imp_content
+                and page["phish_text_score"] < 0.2
+                and page["scam_text_score"] < 0.2
+                and not content_says_gambling
+            )
+            if clean_live_page and tls_dns.get("tls_valid") is not False:
+                # Halaman aktif HTTP 200, HTTPS valid, DOM bersih total, tanpa kata kunci phishing:
+                # cegah bias domain free-hosting (mis. .vercel.app / .github.io) dari model URL-only
+                score = min(22, round(0.80 * rule_score + 0.20 * ai_score))
+            elif (
                 page["accessible"]
                 and not page["is_challenge_page"]
                 and rule_score < 15
@@ -703,8 +720,12 @@ def _build_check_result(
     if calibrated_probs is not None:
         if is_trusted_origin and level == "lo":
             calibrated_probs = {"legitimate": 0.99, "phishing": 0.01, "online_gambling": 0.0}
-        elif level == "lo" and (age_days is not None and age_days >= 365) and tls_dns.get("tls_valid") is True and rule_score == 0:
-            p_leg = max(calibrated_probs["legitimate"], 0.96)
+        elif level == "lo" and (
+            ((age_days is not None and age_days >= 365) and tls_dns.get("tls_valid") is True and rule_score == 0)
+            or (page["accessible"] and not page["is_challenge_page"] and rule_score <= 12 and tls_dns.get("tls_valid") is not False and not page["has_login_form"] and not high_risk_fields and not brand_imp_content)
+        ):
+            floor_leg = 0.96 if (age_days is not None and age_days >= 365 and rule_score == 0) else max(0.88, round(1.0 - score / 100, 2))
+            p_leg = max(calibrated_probs["legitimate"], floor_leg)
             rem = round(1.0 - p_leg, 4)
             p_g = round(min(rem, calibrated_probs["online_gambling"] * 0.25), 4)
             p_p = round(max(0.0, rem - p_g), 4)

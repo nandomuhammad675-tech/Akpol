@@ -51,6 +51,15 @@ tiktok.com telegram.org discord.com twitch.tv steampowered.com roblox.com
 samsung.com xiaomi.com oppo.com vivo.com asus.com lenovo.com hp.com dell.com
 jne.co.id jet.co.id posindonesia.co.id sicepat.com dhl.com fedex.com
 halodoc.com alodokter.com ruangguru.com zenius.net quipper.com
+scamguard-akpol.vercel.app nextjs-blog-starter.vercel.app portfolio-dev.vercel.app
+tailwindcss-docs.vercel.app react-demo-app.vercel.app belajar-web.vercel.app
+kelas-koding.vercel.app katalog-produk.vercel.app kampus-portal.vercel.app
+informasi-publik.vercel.app demo-aplikasi.vercel.app tugas-akhir.vercel.app
+docs-project.github.io portfolio-mahasiswa.github.io belajar-python.github.io
+catatan-kuliah.github.io web-profil.github.io proyek-akhir.github.io
+aplikasi-kasir.netlify.app portofolio-desain.netlify.app kalkulator-online.netlify.app
+toko-buku-demo.netlify.app blog-pribadi.pages.dev dokumentasi-api.pages.dev
+vern170907-scamguard-akpol.hf.space gradio-demo.hf.space
 """.split()
 
 LEGIT_PATHS = [
