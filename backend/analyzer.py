@@ -1,133 +1,283 @@
-"""Analisis karakteristik URL (aturan/heuristik).
+"""Analisis karakteristik URL (heuristik & ekstraksi link universal).
 
-Logikanya dipindahkan dari frontend (app/models/UrlModels.js) supaya hasil
-backend sama dengan prototipe. Digabung dengan model BERT lewat bert_model.py.
+Mampu menangani URL apa pun — termasuk tautan pendek, tautan file unduhan
+(.apk/.exe/.zip), alamat IP, punycode, domain hosting gratis, hingga teks
+pesan WhatsApp/SMS yang ditempel pengguna (URL diekstrak otomatis).
 """
+from __future__ import annotations
+
 import re
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
-BRANDS = {
-    "paypal": "paypal.com", "google": "google.com", "facebook": "facebook.com",
-    "instagram": "instagram.com", "microsoft": "microsoft.com", "apple": "apple.com",
-    "netflix": "netflix.com", "shopee": "shopee.co.id", "tokopedia": "tokopedia.com",
-    "gopay": "gopay.co.id", "dana": "dana.id", "bca": "bca.co.id",
-    "bni": "bni.co.id", "bri": "bri.co.id", "mandiri": "bankmandiri.co.id",
-}
-KEYS = ["login", "signin", "verify", "update", "secure",
-        "account", "password", "confirm", "wallet", "bonus"]
-TLDS = ["xyz", "top", "tk", "ml", "ga", "cf", "gq",
-        "click", "work", "zip", "icu", "cyou", "buzz"]
-SHORT = ["bit.ly", "tinyurl.com", "t.co", "goo.gl",
-         "is.gd", "cutt.ly", "s.id", "rb.gy"]
-SECOND_LEVEL = ["co", "ac", "go", "or", "sch", "web", "net"]
+from urltools import (
+    ARCHIVE_EXTENSIONS,
+    BRANDS,
+    DANGEROUS_EXTENSIONS,
+    FREE_HOSTING,
+    GAMBLING_URL_TERMS,
+    KNOWN_GOOD_TLD_SUFFIXES,
+    PHISH_KEYWORDS,
+    SHORTENERS,
+    SUSPICIOUS_TLDS,
+    InvalidURL,
+    entropy,
+    find_brand_impersonation,
+    host_suffix_match,
+    is_ip,
+    normalize_url,
+    path_extension,
+    registered_domain,
+    split_url,
+    tokens,
+)
 
-# Frasa yang sering muncul di situs judi online
-GAMBLING_PHRASES = [
-    "slot", "togel", "poker", "casino", "live casino", "online casino",
-    "sportsbook", "baccarat", "jackpot", "taruhan", "judi", "betting",
-    "slot rooms", "spin", "roulette", "blackjack", "sbobet", "maxbet",
-    "deposit pulsa", "bo slot", "gacor", "rtp", "pragmatic", "pg soft",
-]
+# Re-export untuk kompatibilitas impor lama
+GAMBLING_PHRASES = GAMBLING_URL_TERMS
 
 CATEGORIES = {
     "hi": {
-        "name": "Risiko Tinggi", "tag": "Phishing",
-        "explanation": "URL ini memiliki beberapa indikator yang umum ditemukan pada situs phishing. Meskipun tidak dapat dipastikan secara mutlak, kombinasi indikator tersebut menunjukkan potensi ancaman yang perlu diwaspadai.",
-        "recommendation": "Jangan lanjutkan akses atau memasukkan data pribadi maupun kredensial akun pada website ini.",
+        "name": "Risiko Tinggi",
+        "tag": "Berbahaya",
+        "explanation": (
+            "Tautan ini memiliki kombinasi indikator ancaman yang kuat (seperti peniruan merek, "
+            "pola phishing, file unduhan berbahaya, atau indikasi penipuan daring)."
+        ),
+        "recommendation": (
+            "Jangan membuka tautan, jangan mengunduh file, dan jangan memasukkan kata sandi, "
+            "kode OTP, PIN, atau data kartu Anda pada halaman ini."
+        ),
     },
     "gb": {
-        "name": "Risiko Tinggi", "tag": "Indikasi Perjudian",
-        "explanation": "Terindikasi aktivitas perjudian online berdasarkan analisis konten halaman website oleh model BERT.",
-        "recommendation": "Akses situs perjudian online dapat melanggar hukum di Indonesia. Hindari memberikan data pribadi atau melakukan transaksi keuangan di situs ini.",
+        "name": "Risiko Tinggi",
+        "tag": "Indikasi Perjudian",
+        "explanation": (
+            "Tautan atau konten halaman terindikasi mengarah pada aktivitas perjudian online "
+            "(slot, togel, kasino, atau taruhan daring)."
+        ),
+        "recommendation": (
+            "Akses situs perjudian online melanggar hukum di Indonesia dan berisiko tinggi "
+            "pencurian data/saldo. Hindari mengakses maupun bertransaksi di situs ini."
+        ),
     },
     "md": {
-        "name": "Risiko Sedang", "tag": "Waspada",
-        "explanation": "Ditemukan sejumlah indikator yang perlu diperhatikan lebih lanjut. Indikator ini belum tentu berarti situs berbahaya, tetapi sebaiknya Anda berhati-hati.",
-        "recommendation": "Periksa kembali alamat domain dan hindari memasukkan informasi sensitif sebelum Anda memastikan keamanannya.",
+        "name": "Risiko Sedang",
+        "tag": "Waspada",
+        "explanation": (
+            "Ditemukan beberapa sinyal yang patut diwaspadai pada struktur tautan atau halaman. "
+            "Belum tentu berbahaya, namun diperlukan verifikasi tambahan sebelum dipercaya."
+        ),
+        "recommendation": (
+            "Periksa ulang keaslian domain resmi dan hindari memasukkan informasi sensitif "
+            "atau melakukan pembayaran sebelum Anda yakin terhadap situs ini."
+        ),
     },
     "lo": {
-        "name": "Risiko Rendah", "tag": "Minim indikator",
-        "explanation": "Tidak ditemukan indikator yang mencurigakan secara signifikan. Hasil ini tidak menjamin bahwa situs sepenuhnya aman.",
-        "recommendation": "Tetap pastikan keaslian website sebelum memberikan informasi pribadi.",
+        "name": "Risiko Rendah",
+        "tag": "Aman / Minim Indikator",
+        "explanation": (
+            "Tidak ditemukan indikator phishing, perjudian online, maupun malware yang signifikan. "
+            "Meski demikian, tetap selalu jaga kewaspadaan sebelum membagikan data pribadi."
+        ),
+        "recommendation": (
+            "Tautan terlihat wajar. Pastikan tetap memeriksa alamat domain di bilah browser "
+            "sebelum masuk akun atau bertransaksi."
+        ),
     },
 }
 
+_URL_EXTRACT_RE = re.compile(
+    r"(https?://[^\s<>\"'()]+|(?:www\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9-]{2,})+(?:/[^\s<>\"'()]*)?)",
+    re.I,
+)
 
-class InvalidURL(ValueError):
-    """URL tidak valid; pesan dipakai langsung sebagai pesan error ke pengguna."""
+
+def extract_url_from_input(raw: str) -> tuple[str, bool]:
+    """Ambil URL dari input langsung maupun teks pesan (WhatsApp/SMS/email).
+
+    Return (normalized_url, extracted_from_text).
+    """
+    s = (raw or "").strip()
+    if not s:
+        raise InvalidURL("Masukkan URL atau tempel pesan berisi tautan terlebih dahulu.")
+
+    # Jika tidak ada spasi, anggap input adalah URL langsung
+    if not re.search(r"\s", s):
+        return normalize_url(s), False
+
+    # Jika ada spasi (mis. teks pesan WA/SMS), cari URL di dalamnya
+    for match in _URL_EXTRACT_RE.finditer(s):
+        candidate = match.group(0).rstrip(".,;:!?)]}")
+        try:
+            return normalize_url(candidate), True
+        except InvalidURL:
+            continue
+
+    raise InvalidURL("Tidak ditemukan URL yang valid pada teks yang dimasukkan.")
 
 
 def level_for(score: int) -> str:
-    return "hi" if score >= 55 else "md" if score >= 25 else "lo"
+    if score >= 58:
+        return "hi"
+    if score >= 28:
+        return "md"
+    return "lo"
+
+
+def detect_link_type(url: str, host: str, reg: str, ext: str) -> str:
+    if ext in DANGEROUS_EXTENSIONS or ext in ARCHIVE_EXTENSIONS:
+        return "file_download"
+    if is_ip(host):
+        return "ip_address"
+    if reg in SHORTENERS:
+        return "shortlink"
+    if host_suffix_match(host, FREE_HOSTING):
+        return "free_hosting"
+    if host_suffix_match(host, KNOWN_GOOD_TLD_SUFFIXES):
+        return "institutional"
+    return "website"
 
 
 def analyze_url(raw: str) -> dict:
-    s = (raw or "").strip()
-    if not s:
-        raise InvalidURL("Masukkan URL terlebih dahulu.")
-    if re.search(r"\s", s):
-        raise InvalidURL("URL tidak boleh mengandung spasi.")
-    if not re.match(r"^[a-z][a-z0-9+.-]*://", s, re.I):
-        s = "https://" + s
-    try:
-        u = urlparse(s)
-        port = u.port
-        h = (u.hostname or "").lower()
-    except ValueError:
-        raise InvalidURL("Format URL tidak valid. Contoh: https://contoh.com")
-    if not h:
-        raise InvalidURL("Format URL tidak valid. Contoh: https://contoh.com")
-    if u.scheme not in ("http", "https"):
-        raise InvalidURL("Hanya URL berawalan http:// atau https:// yang dapat diperiksa.")
-
-    is_ip = bool(re.match(r"^\d{1,3}(\.\d{1,3}){3}$", h)) or ":" in h
-    if not is_ip and "." not in h:
-        raise InvalidURL("Nama domain tidak valid. Contoh: https://contoh.com")
-
-    parts = h.split(".")
-    tld = parts[-1]
-    reg_n = 3 if (len(parts) > 2 and parts[-2] in SECOND_LEVEL and len(tld) == 2) else 2
-    reg = ".".join(parts[-reg_n:])
-    subs = len(parts) - reg_n
-    full = urlunparse((u.scheme, u.netloc, u.path or "/", u.params, u.query, u.fragment))
+    """Analisis heuristik lengkap terhadap URL apa pun."""
+    full, extracted_from_text = extract_url_from_input(raw)
+    u = urlparse(full)
+    scheme, host, rest = split_url(full)
+    reg = registered_domain(host)
+    ip = is_ip(host)
+    parts = host.split(".")
+    tld = parts[-1] if parts else ""
+    reg_parts = reg.count(".") + 1 if reg else 0
+    subs = max(0, len(parts) - reg_parts) if not ip else 0
+    ext = path_extension(rest)
+    link_type = detect_link_type(full, host, reg, ext)
 
     ind: list[dict] = []
 
-    def add(weight: int, text: str):
-        ind.append({"weight": weight, "text": text})
+    def add(weight: int, text: str, category: str = "url", severity: str = "medium"):
+        ind.append({"weight": weight, "text": text, "category": category, "severity": severity, "ok": False})
 
-    if is_ip:
-        add(30, "Menggunakan alamat IP sebagai pengganti nama domain.")
-    if u.scheme == "http":
-        add(20, "Tidak menggunakan HTTPS, sehingga data yang dikirim tidak terenkripsi.")
-    authority = re.sub(r"^[a-z]+://", "", s, flags=re.I).split("/")[0]
+    # 1. File unduhan berbahaya (modus APK undangan/kurir/pajak sangat marak)
+    if ext in DANGEROUS_EXTENSIONS:
+        add(
+            48,
+            f"Tautan mengarah langsung ke file eksekusi/instalasi berbahaya ({ext}). "
+            "Sangat sering digunakan pada modus penipuan undangan/kurir palsu.",
+            "malware",
+            "critical",
+        )
+    elif ext in ARCHIVE_EXTENSIONS:
+        add(
+            18,
+            f"Tautan mengarah ke file arsip ({ext}) yang dapat menyembunyikan malware.",
+            "malware",
+            "medium",
+        )
+
+    # 2. Alamat IP langsung
+    if ip:
+        add(30, "Menggunakan alamat IP langsung sebagai pengganti nama domain resmi.", "network", "high")
+
+    # 3. Enkripsi protokol
+    if scheme == "http":
+        add(18, "Tidak menggunakan HTTPS (koneksi tidak terenkripsi).", "protocol", "medium")
+
+    # 4. Authority spoofing (@)
+    authority = full.split("//", 1)[-1].split("/", 1)[0]
     if "@" in authority:
-        add(25, "Mengandung simbol @ yang dapat menyembunyikan tujuan sebenarnya.")
-    if len(full) > 75:
-        add(12, f"URL terlalu panjang ({len(full)} karakter).")
-    if not is_ip and subs >= 3:
-        add(15, f"Memiliki banyak subdomain ({subs} tingkat).")
-    if "xn--" in h:
-        add(25, "Menggunakan karakter internasional (punycode) yang bisa meniru domain lain.")
-    if not is_ip and tld in TLDS:
-        add(15, f"Menggunakan akhiran domain .{tld} yang sering disalahgunakan.")
-    if not is_ip and reg.split(".")[0].count("-") >= 1:
-        add(8, "Nama domain mengandung tanda hubung (-).")
-    if reg in SHORT:
-        add(15, "Menggunakan layanan pemendek tautan sehingga tujuan asli tersembunyi.")
-    if port and port not in (80, 443):
-        add(10, f"Menggunakan port tidak lazim ({port}).")
-    haystack = (h + u.path).lower()
-    kw = [k for k in KEYS if k in haystack]
-    if kw:
-        add(min(42, len(kw) * 14), f"Memuat kata yang sering dipakai pada phishing: {', '.join(kw)}.")
-    if not is_ip:
-        for brand, official in BRANDS.items():
-            if brand in h and reg != official:
-                add(35, f'Nama domain menyerupai merek "{brand}", tetapi bukan domain resminya ({official}).')
-                break
+        add(28, "Mengandung simbol '@' pada bagian domain untuk menyamarkan tujuan asli.", "spoofing", "high")
 
-    # Deteksi kata gambling dari nama domain / path URL (fallback tanpa BERT)
-    url_gambling = [p for p in GAMBLING_PHRASES if p in haystack]
+    # 5. Peniruan merek / typosquatting (leetspeak + Levenshtein)
+    impersonated = find_brand_impersonation(host)
+    if impersonated:
+        brand, official = impersonated
+        add(
+            38,
+            f'Nama domain menyerupai merek "{brand}", namun bukan domain resminya ({", ".join(official[:2])}).',
+            "impersonation",
+            "critical",
+        )
 
-    return {"url": full, "host": h, "indicators": ind, "url_gambling": url_gambling}
+    # 6. Punycode / Homograph
+    if "xn--" in host:
+        add(26, "Menggunakan karakter internasional (punycode) yang sering dipakai untuk meniru domain asli.", "spoofing", "high")
+
+    # 7. Pemendek tautan
+    if reg in SHORTENERS:
+        add(16, f"Menggunakan layanan pemendek tautan ({reg}) sehingga tujuan asli tersembunyi.", "redirect", "medium")
+
+    # 8. Hosting gratis/berbagi + kata kunci sensitif
+    free_host = host_suffix_match(host, FREE_HOSTING)
+    haystack = (host + rest).lower()
+    phish_kw = [k for k in PHISH_KEYWORDS if re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?![a-z0-9])", haystack)]
+    if free_host:
+        w = 24 if (phish_kw or impersonated) else 10
+        add(
+            w,
+            f"Menggunakan layanan hosting publik/gratis ({free_host}) yang sering disalahgunakan untuk halaman phishing.",
+            "hosting",
+            "high" if w >= 20 else "low",
+        )
+
+    # 9. TLD mencurigakan
+    if not ip and tld in SUSPICIOUS_TLDS:
+        add(16, f"Menggunakan ekstensi domain .{tld} yang kerap disalahgunakan untuk situs penipuan/judi.", "domain", "medium")
+
+    # 10. Subdomain bertingkat & panjang URL & entropi
+    if not ip and subs >= 3:
+        add(15, f"Memiliki banyak tingkat subdomain ({subs} tingkat) yang tidak lazim.", "structure", "medium")
+    if len(full) > 85:
+        add(10, f"URL sangat panjang ({len(full)} karakter), sering digunakan untuk mengaburkan alamat asli.", "structure", "low")
+    if not ip and entropy(reg.split(".")[0]) >= 3.85 and len(reg.split(".")[0]) >= 10:
+        add(12, "Nama domain terlihat acak (entropi tinggi), ciri khas domain otomatis penipuan.", "domain", "medium")
+    if not ip and reg.split(".")[0].count("-") >= 1 and (phish_kw or reg.split(".")[0].count("-") >= 2):
+        add(8, "Nama domain mengandung tanda hubung (-) yang sering digunakan domain tiruan.", "domain", "low")
+
+    # 11. Port tidak lazim
+    if u.port and u.port not in (80, 443):
+        add(12, f"Menggunakan port jaringan tidak lazim ({u.port}).", "network", "medium")
+
+    # 12. Kata kunci phishing pada URL (kurangi bobot jika domain resmi dikenal)
+    is_official_brand = any(
+        reg in domains or any(host == d or host.endswith("." + d) for d in domains)
+        for domains in BRANDS.values()
+    )
+    if phish_kw and not is_official_brand:
+        w = min(38, len(phish_kw) * 12)
+        add(
+            w,
+            f"URL memuat kata kunci sensitif yang sering dipakai phishing: {', '.join(phish_kw[:6])}.",
+            "phishing",
+            "high" if w >= 24 else "medium",
+        )
+
+    # 13. Kata kunci judi pada URL (pencocokan batas kata / token)
+    host_and_path_toks = set(tokens(host + " " + u.path))
+    url_gambling = []
+    for term in GAMBLING_URL_TERMS:
+        if len(term) <= 3:
+            if term in host_and_path_toks:
+                url_gambling.append(term)
+        elif term in haystack:
+            url_gambling.append(term)
+    if url_gambling == ["bet"] and is_official_brand:
+        url_gambling = []
+
+    return {
+        "url": full,
+        "host": host,
+        "registered_domain": reg,
+        "scheme": scheme,
+        "is_https": scheme == "https",
+        "is_ip": ip,
+        "is_official_brand": is_official_brand,
+        "is_institutional": bool(host_suffix_match(host, KNOWN_GOOD_TLD_SUFFIXES)),
+        "is_shortener": reg in SHORTENERS,
+        "file_extension": ext,
+        "link_type": link_type,
+        "extracted_from_text": extracted_from_text,
+        "indicators": ind,
+        "phish_keywords": phish_kw,
+        "url_gambling": url_gambling,
+        "impersonated_brand": impersonated[0] if impersonated else None,
+        "rule_score": min(100, sum(i["weight"] for i in ind)),
+    }

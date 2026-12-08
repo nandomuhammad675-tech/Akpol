@@ -2,10 +2,10 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 
-# BERT / deep learning
+# AI / Deep Learning (UrlNet + BERT)
 torch>=2.0
 transformers>=4.40
 
-# Web scraping (untuk fetch konten halaman)
+# Inspeksi halaman live & integrasi LLM HTTP
 requests>=2.31
 beautifulsoup4>=4.12

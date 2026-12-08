@@ -1,0 +1,40 @@
+{
+  "labels": [
+    "legitimate",
+    "phishing",
+    "online_gambling"
+  ],
+  "num_buckets": 262144,
+  "emb_dim": 32,
+  "dense_dim": 26,
+  "hidden": 64,
+  "dense_names": [
+    "len_url",
+    "len_host",
+    "len_path",
+    "dots_host",
+    "hyphens_host",
+    "digit_ratio_host",
+    "subdomains",
+    "is_ip",
+    "is_https",
+    "has_at",
+    "query_params",
+    "path_depth",
+    "entropy_host",
+    "has_port",
+    "shortener",
+    "suspicious_tld",
+    "free_hosting",
+    "punycode",
+    "digits_label",
+    "longest_token",
+    "double_slash",
+    "pct_encoded",
+    "dangerous_ext",
+    "phish_kw",
+    "gamb_kw",
+    "brand_mismatch"
+  ],
+  "trained_at": "2026-12-08T02:01:57+00:00"
+}

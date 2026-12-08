@@ -1,9 +1,13 @@
 // VIEW: Cara Kerja
 SG.views.how = function (steps) {
-  var i = SG.views.icon;
+  var i = SG.views.icon,
+    esc = SG.util.esc;
   return (
-    '<div class="wrap pg"><div class="mid"><div class="card"><span class="eyebrow">Cara Kerja</span><h2>Bagaimana SCAMGUARD Bekerja?</h2>' +
-    '<p class="sub">SCAMGUARD menganalisis URL dan konten website melalui beberapa tahapan untuk mendeteksi potensi phishing.</p><div class="steps">' +
+    '<div class="wrap pg"><div class="mid"><div class="card anim-slide-down">' +
+    '<span class="eyebrow">Arsitektur Multi-Layer</span>' +
+    "<h2>Bagaimana SCAMGUARD Bekerja?</h2>" +
+    '<p class="sub">Setiap tautan — baik online, shortlink, file APK, maupun yang sudah mati — diperiksa melalui 4 lapisan terintegrasi.</p>' +
+    '<div class="steps">' +
     steps
       .map(function (s, n) {
         return (
@@ -12,15 +16,16 @@ SG.views.how = function (steps) {
           '</div><span class="ico sq">' +
           i(s.icon) +
           "</span><div><b>" +
-          s.title.replace("&", "&amp;") +
+          esc(s.title) +
           '</b><span class="d">' +
-          s.desc +
+          esc(s.desc) +
           "</span></div></div>"
         );
       })
       .join("") +
     '</div><div class="note-box">' +
     i("zap") +
-    "Proses analisis dilakukan secara otomatis dan dalam waktu singkat.</div></div></div></div>"
+    "<span>Analisis berjalan otomatis dengan perlindungan anti-SSRF pada setiap rantai redirect.</span></div>" +
+    "</div></div></div>"
   );
 };

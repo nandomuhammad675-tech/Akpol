@@ -1,40 +1,61 @@
-// MODEL: skor risiko 0-100 dan kategori
+// MODEL: skor risiko 0-100 dan kategori (dipakai pada mode fallback lokal)
 SG.models.Risk = (function () {
   var CAT = {
     hi: {
       name: "Risiko Tinggi",
-      tag: "Phishing",
-      exp: "URL ini memiliki beberapa indikator yang umum ditemukan pada situs phishing. Meskipun tidak dapat dipastikan secara mutlak, kombinasi indikator tersebut menunjukkan potensi ancaman yang perlu diwaspadai.",
-      rec: "Jangan lanjutkan akses atau memasukkan data pribadi maupun kredensial akun pada website ini.",
+      tag: "Phishing / Berbahaya",
+      exp: "URL ini memiliki kombinasi indikator yang umum ditemukan pada situs phishing atau unduhan berbahaya.",
+      rec: "Jangan membuka tautan, jangan mengunduh file, dan jangan memasukkan data pribadi atau kode OTP pada situs ini.",
     },
     gb: {
       name: "Risiko Tinggi",
       tag: "Indikasi Perjudian",
-      exp: "Terindikasi aktivitas perjudian online berdasarkan analisis konten halaman website. Situs perjudian tidak otomatis dikategorikan sebagai phishing, namun tetap berisiko tinggi.",
-      rec: "Akses situs perjudian online dapat melanggar hukum di Indonesia. Hindari memberikan data pribadi atau melakukan transaksi keuangan di situs ini.",
+      exp: "Terindikasi aktivitas perjudian online berdasarkan pola URL. Situs perjudian berisiko tinggi dan melanggar hukum di Indonesia.",
+      rec: "Hindari mengakses atau melakukan transaksi keuangan pada situs perjudian online.",
     },
     md: {
       name: "Risiko Sedang",
       tag: "Waspada",
-      exp: "Ditemukan sejumlah indikator yang perlu diperhatikan lebih lanjut. Indikator ini belum tentu berarti situs berbahaya, tetapi sebaiknya Anda berhati-hati.",
-      rec: "Periksa kembali alamat domain dan hindari memasukkan informasi sensitif sebelum Anda memastikan keamanannya.",
+      exp: "Ditemukan sejumlah sinyal yang perlu diperiksa ulang. Indikator ini belum tentu berbahaya, namun sebaiknya Anda berhati-hati.",
+      rec: "Periksa kembali alamat domain resmi dan hindari memasukkan informasi sensitif sebelum yakin keamanannya.",
     },
     lo: {
       name: "Risiko Rendah",
-      tag: "Minim indikator",
-      exp: "Tidak ditemukan indikator yang mencurigakan secara signifikan. Hasil ini tidak menjamin bahwa situs sepenuhnya aman.",
-      rec: "Tetap pastikan keaslian website sebelum memberikan informasi pribadi.",
+      tag: "Aman / Minim Indikator",
+      exp: "Tidak ditemukan indikator mencurigakan yang signifikan pada struktur URL.",
+      rec: "Tetap pastikan keaslian alamat website sebelum memasukkan kredensial akun.",
     },
   };
+
   function build(a) {
     var score = Math.min(
       100,
       a.indicators.reduce(function (s, i) {
-        return s + i.weight;
+        return s + (i.weight || 0);
       }, 0),
     );
-    var level = score >= 55 ? "hi" : score >= 25 ? "md" : "lo";
+    var level = score >= 58 ? "hi" : score >= 28 ? "md" : "lo";
+    var threatType = CAT[level].tag;
+
+    if (a.url_gambling && a.url_gambling.length) {
+      level = "gb";
+      score = Math.max(score, 88);
+      threatType = "Perjudian Online";
+      a.indicators.unshift({
+        ok: false,
+        weight: 25,
+        severity: "critical",
+        text: "URL mengandung kata kunci perjudian: " + a.url_gambling.join(", ") + ".",
+      });
+    } else if (a.is_malware) {
+      level = "hi";
+      score = Math.max(score, 88);
+      threatType = "Unduhan Berbahaya (Malware / APK)";
+    }
+
     return Object.assign({}, a, CAT[level], {
+      tag: threatType,
+      threat_type: threatType,
       score: score,
       level: level,
       checkedAt: new Date().toLocaleString("id-ID", {
@@ -43,5 +64,6 @@ SG.models.Risk = (function () {
       }),
     });
   }
+
   return { build: build, CAT: CAT };
 })();

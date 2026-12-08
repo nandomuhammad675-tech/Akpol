@@ -1,7 +1,8 @@
 // CONTROLLER: halaman statis (Beranda, Cara Kerja, Edukasi, Tentang)
 SG.controllers.Page = {
   home: function () {
-    return SG.views.home(SG.models.Content.features);
+    var c = SG.models.Content;
+    return SG.views.home(c.features, c.coverage, c.examples);
   },
   how: function () {
     return SG.views.how(SG.models.Content.steps);

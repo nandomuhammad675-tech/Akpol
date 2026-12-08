@@ -3,8 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SCAMGUARD - Cek Tautan, Hindari Ancaman</title>
-    <!-- Google Font: Plus Jakarta Sans -->
+    <meta
+      name="description"
+      content="SCAMGUARD — Deteksi phishing, judi online, malware APK, dan penipuan pada link apa pun menggunakan Multi-Layer AI & LLM."
+    />
+    <title>SCAMGUARD — Deteksi Link Berbahaya Berbasis AI &amp; LLM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,9 +19,13 @@
   <body>
     <div id="app"></div>
 
-    <!-- Konfigurasi Endpoint Backend Cloudflare Tunnel Publik -->
+    <!--
+      Konfigurasi endpoint backend bersifat opsional.
+      Kosongkan ("") agar otomatis terhubung ke http://127.0.0.1:8000 (atau same-origin saat dijalankan lewat FastAPI).
+      Isi URL publik (mis. Cloudflare Tunnel / Railway / Render) hanya bila deploy frontend terpisah di Vercel.
+    -->
     <script>
-      window.SG_API_BASE = "https://alone-her-iron-self.trycloudflare.com";
+      window.SG_API_BASE = "";
     </script>
 
     <!-- Urutan: namespace -> models -> views -> controllers -> router -> main -->
