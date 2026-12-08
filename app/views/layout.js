@@ -28,7 +28,7 @@ SG.views.layout = function (route, content) {
     '<span class="logo-mark">' +
     SG.views.icon("shield") +
     "</span>" +
-    '<span>SCAMGUARD <small class="ver-tag">AI</small></span>' +
+    '<span>SCAMGUARD</span>' +
     "</a>" +
     '<div class="links">' +
     links +
