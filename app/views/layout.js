@@ -21,25 +21,6 @@ SG.views.layout = function (route, content) {
     })
     .join("");
 
-  var st = SG.state.health;
-  var statusClass = "status-checking";
-  var statusLabel = "Memeriksa AI...";
-  if (st) {
-    if (!st.online) {
-      statusClass = "status-offline";
-      statusLabel = "Mode Lokal";
-    } else if (st.llm_enabled) {
-      statusClass = "status-llm";
-      statusLabel = "AI + LLM Aktif";
-    } else if (st.url_ai_loaded) {
-      statusClass = "status-online";
-      statusLabel = "AI Engine Aktif";
-    } else {
-      statusClass = "status-online";
-      statusLabel = "API Aktif";
-    }
-  }
-
   return (
     "<nav>" +
     '<div class="nav">' +
@@ -53,11 +34,6 @@ SG.views.layout = function (route, content) {
     links +
     "</div>" +
     '<div class="nav-right">' +
-    '<span id="sg-status-pill" class="engine-pill ' +
-    statusClass +
-    '" title="Status koneksi mesin AI backend"><span class="dot"></span><b>' +
-    statusLabel +
-    "</b></span>" +
     '<a class="btn nav-btn" href="#/periksa">' +
     SG.views.icon("search") +
     "<span>Cek Link</span></a>" +

@@ -1,27 +1,4 @@
-// Titik masuk aplikasi: pasang event global, cek status AI backend, jalankan router
-function updateHealthPill(st) {
-  SG.state.health = st;
-  var pill = document.getElementById("sg-status-pill");
-  if (!pill) return;
-  pill.className = "engine-pill";
-  var label = "Mode Lokal";
-  if (!st || !st.online) {
-    pill.classList.add("status-offline");
-    label = "Mode Lokal";
-  } else if (st.llm_enabled) {
-    pill.classList.add("status-llm");
-    label = "AI + LLM Aktif";
-  } else if (st.url_ai_loaded) {
-    pill.classList.add("status-online");
-    label = "AI Engine Aktif";
-  } else {
-    pill.classList.add("status-online");
-    label = "API Aktif";
-  }
-  var b = pill.querySelector("b");
-  if (b) b.textContent = label;
-}
-
+// Titik masuk aplikasi: pasang event global & jalankan router
 document.addEventListener("submit", function (e) {
   var f = e.target.closest("form[data-form]");
   if (!f) return;
@@ -74,6 +51,3 @@ document.addEventListener("click", function (e) {
 
 window.addEventListener("hashchange", SG.router.render);
 SG.router.render();
-
-// Cek koneksi backend AI / LLM secara non-blocking
-SG.models.Api.health(true).then(updateHealthPill);

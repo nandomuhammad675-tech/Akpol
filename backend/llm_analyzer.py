@@ -79,7 +79,7 @@ def active_provider() -> dict:
             return {
                 "enabled": True,
                 "provider": "gemini",
-                "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip(),
+                "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
             }
     if provider_override in ("openai", "groq", "deepseek", "openrouter", "openai_compat") or (
         not provider_override and openai_key
@@ -197,7 +197,7 @@ def _build_user_prompt(payload: dict) -> str:
 
 def _call_gemini(prompt: str, model: str, timeout: int) -> str:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     body = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -207,10 +207,18 @@ def _call_gemini(prompt: str, model: str, timeout: int) -> str:
             "responseMimeType": "application/json",
         },
     }
-    resp = requests.post(url, json=body, timeout=timeout)
-    resp.raise_for_status()
-    data = resp.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    models_to_try = list(dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.0-flash"]))
+    last_err = None
+    for m in models_to_try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+        resp = requests.post(url, headers=headers, json=body, timeout=timeout)
+        if resp.status_code == 404:
+            last_err = f"Model {m} tidak ditemukan (404)"
+            continue
+        resp.raise_for_status()
+        data = resp.json()
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+    raise RuntimeError(last_err or "Gagal menghubungi Gemini API")
 
 
 def _call_openai_compat(prompt: str, model: str, base_url: str, timeout: int) -> str:

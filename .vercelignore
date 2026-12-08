@@ -1,0 +1,10 @@
+backend
+training
+app.py
+requirements.txt
+Dockerfile
+.dockerignore
+render.yaml
+deploy_hf.ps1
+*.bat
+README.md
